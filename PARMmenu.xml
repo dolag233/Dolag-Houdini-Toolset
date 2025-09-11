@@ -96,21 +96,16 @@ for parm in parms:
 
             <scriptItem id = "h.pane.parms.dolag.menu.open_in_vsc">
                 <expression>isinstance(kwargs['parms'][0].parmTemplate(), hou.StringParmTemplate)</expression>
-                <label>Edit in VSCode</label>
+                <label>Edit in VS Code</label>
                     <scriptCode><![CDATA[
 import hou
-from utils.open_vex_in_vsc import openVexInVSC
+from _utils.open_vex_in_vsc import openParmInVscode
 
 parms = kwargs['parms']
 
 for parm in parms:
-    # just save snippet
-    if parm.name() == 'snippet' or parm.name() == 'python':
-        code = parm.unexpandedString()
-        if len(code) == 0:
-            continue
-
-        openVexInVSC(code)
+    if isinstance(parm.parmTemplate(), hou.StringParmTemplate):
+        openParmInVscode(parm, wait=True, write_back=False)
 
                     ]]>
                     </scriptCode>
@@ -123,8 +118,8 @@ for parm in parms:
 import hou
 import sys
 from parm_menu import save_snippet, save_window
-from utils import show_UI
-from utils.code_type import SnippetType, VexType
+from _utils import show_UI
+from _utils.code_type import SnippetType, VexType
 from error.error_report import displayError
 
 parms = kwargs['parms']
@@ -169,8 +164,8 @@ for parm in parms:
 import hou
 import sys
 from parm_menu import import_snippet, import_snippet_UI
-from utils import show_UI
-from utils.code_type import SnippetType, VexType
+from _utils import show_UI
+from _utils.code_type import SnippetType, VexType
 
 parms = kwargs['parms']
 

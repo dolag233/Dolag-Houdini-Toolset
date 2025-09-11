@@ -1,11 +1,11 @@
 import hou
+from main_menu.preferences_utils import getSetting
+from main_menu.preference_config import Keys
 import math
 SPACE_DISTANCE = 1.5
 MIN_VERTICAL_SPACE = 1.25
 MIN_COMPRESSION_DISTANCE = 5
 HORIZONTAL_SPACE = 2
-GRID_SIZE_X = 2  # Horizontal grid spacing
-GRID_SIZE_Y = 1  # Vertical grid spacing
 
 def verticalSpacingAllNodes(upward = False):
     editor = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
@@ -24,16 +24,20 @@ def snapToGrid(nodes, use_floor=False):
         nodes: List of nodes to snap
         use_floor: If True, use floor alignment; if False, use round alignment
     """
+    # read snap distance from settings; fall back to GRID_SIZE_* if unset
+    gx = int(getSetting(Keys.Network.SNAP_DISTANCE_X))
+    gy = int(getSetting(Keys.Network.SNAP_DISTANCE_Y))
+    gx = max(1, gx); gy = max(1, gy)
     with hou.undos.group("Snap to Grid"):
         for node in nodes:
             if isinstance(node, hou.Node) or isinstance(node, hou.NetworkDot):
                 pos = node.position()
                 if use_floor:
-                    new_x = math.floor(pos.x() / GRID_SIZE_X) * GRID_SIZE_X
-                    new_y = math.floor(pos.y() / GRID_SIZE_Y) * GRID_SIZE_Y
+                    new_x = math.floor(pos.x() / gx) * gx
+                    new_y = math.floor(pos.y() / gy) * gy
                 else:
-                    new_x = round(pos.x() / GRID_SIZE_X) * GRID_SIZE_X
-                    new_y = round(pos.y() / GRID_SIZE_Y) * GRID_SIZE_Y
+                    new_x = round(pos.x() / gx) * gx
+                    new_y = round(pos.y() / gy) * gy
                 node.setPosition(hou.Vector2(new_x, new_y))
 
 def snapToGridAllNodes():
@@ -351,10 +355,6 @@ def verticalSpacing(nodes, upward = False):
         # auto resize network boxes
         for b in network_boxes:
             b.fitAroundContents()
-        
-        # snap to grid after layout (using floor alignment)
-        node_list = [n for n in nodes.keys() if isinstance(n, hou.Node) or isinstance(n, hou.NetworkDot)]
-        snapToGrid(node_list, use_floor=True)
 
 
 def verticalCompressing(nodes, upward = False):
@@ -510,8 +510,4 @@ def verticalCompressing(nodes, upward = False):
         # auto resize network boxes
         for b in network_boxes:
             b.fitAroundContents()
-        
-        # snap to grid after layout (using floor alignment)
-        node_list = [n for n in nodes.keys() if isinstance(n, hou.Node) or isinstance(n, hou.NetworkDot)]
-        snapToGrid(node_list, use_floor=True)
 

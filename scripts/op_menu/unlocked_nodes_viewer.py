@@ -5,8 +5,7 @@ Unlocked Nodes Viewer
 - Render a simple 1-column graph using shared NodeGraphWidget when needed
 """
 import hou
-from PySide2 import QtCore
-from PySide2 import QtWidgets as QtGui
+from _utils.qt_compat_layer import QtCore, QtGui
 
 from .node_graph_widget import NodeGraphWidget, _TitlePinButton
 
@@ -47,7 +46,7 @@ class UnlockedNodesViewer(QtGui.QDialog):
         super(UnlockedNodesViewer, self).__init__(parent)
         flags = self.windowFlags()
         flags = flags & ~QtCore.Qt.WindowContextHelpButtonHint
-        flags |= QtCore.Qt.WindowStaysOnTopHint
+        flags |= QtCore.Qt.WindowStaysOnTopHint | QtCore.Qt.WindowCloseButtonHint
         self.setWindowFlags(flags)
         self.setMinimumSize(620, 540)
         self.setWindowTitle("Unlocked Nodes Viewer")
@@ -193,7 +192,7 @@ class UnlockedNodesViewer(QtGui.QDialog):
 
 
 def open_unlocked_nodes_viewer():
-    from utils import show_UI
+    from _utils import show_UI
     show_UI.showUIStandalone(UnlockedNodesViewer)
 
 

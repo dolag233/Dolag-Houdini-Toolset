@@ -1,9 +1,19 @@
 try:
     from Dolag import utils as du
-    from PySide2.QtGui import QFont
-    from PySide2 import QtGui
-    from PySide2 import QtCore
-    from PySide2 import QtWidgets
+    try:
+        from _utils.qt_compat_layer import QtCore, QtGui, QtWidgets, QtG, set_font_weight
+    except Exception:
+        # Fallback for Py2 environments where qt_compat_layer isn't importable via sys.path
+        from PySide2 import QtCore
+        from PySide2 import QtGui as QtG
+        from PySide2 import QtWidgets
+        def set_font_weight(font, weight):
+            try:
+                font.setWeight(int(weight))
+            except Exception:
+                pass
+        # Align project-wide convention: QtGui refers to widgets
+        QtGui = QtWidgets
     from console import ConsoleContext, ConsoleItems, ConsoleScore
     from Dolag import utils as du
     import hou
@@ -31,7 +41,7 @@ class ConsoleWindow(QtWidgets.QDialog):
         self.search_width = 325
         self.search_height = 80
         # set panel pos
-        self.pos = QtGui.QCursor.pos()
+        self.pos = QtG.QCursor.pos()
         self.hou_event = hou_event
         # notice main process this window should be close
         self.close_flag = False
@@ -41,7 +51,7 @@ class ConsoleWindow(QtWidgets.QDialog):
         self.close_flag = flag
 
     def _updateCursorPos(self):
-        self.pos = QtGui.QCursor.pos()
+        self.pos = QtG.QCursor.pos()
         x, y = (self.pos.x(), self.pos.y())
         self.pos.setX(x - self.search_width / 2)
         self.pos.setY(y - self.search_height / 2)
@@ -68,7 +78,7 @@ class ConsoleWindow(QtWidgets.QDialog):
     def getEventFromHou(self):
         self.close()
 
-    def updateContext(self, event):
+    def updateContext(self, event=None):
         # pity that this window cannot sense the event in editor
         self._updateCursorPos()
         self.context["editor"] = self.hou_event.editor
@@ -79,8 +89,11 @@ class ConsoleWindow(QtWidgets.QDialog):
         self.context["hit_item"] = self.hou_event.editor.networkItemsInBox(self.hou_event.mousepos, \
                                                                            self.hou_event.mousepos, for_select=False)
         self.context["screen_pos"] = (self.pos.x(), self.pos.y())
-        self.context["screen_pos_flipY"] = (self.pos.x(), QtWidgets.QApplication.desktop().screenGeometry().height() - self.pos.y())
-        self.context["qt_keys"] = event.key()
+        self.context["screen_pos_flipY"] = (self.pos.x(), _screen_height() - self.pos.y())
+        try:
+            self.context["qt_keys"] = event.key() if event is not None else None
+        except Exception:
+            self.context["qt_keys"] = None
 
     def searchItem(self, search_str):
         self.item_list = []
@@ -230,15 +243,16 @@ class ConsoleWindow(QtWidgets.QDialog):
             self.searchItem(text)
 
     def _initUI(self):
-        fRes = QFont()
+        from _utils.qt_compat_layer import set_font_weight
+        fRes = QtG.QFont()
         fRes.setPointSize(16)
         fRes.setBold(True)
-        fRes.setWeight(65)
+        set_font_weight(fRes, 65)
 
-        fSearch = QFont()
+        fSearch = QtG.QFont()
         fSearch.setPointSize(16)
         fSearch.setBold(True)
-        fSearch.setWeight(75)
+        set_font_weight(fSearch, 75)
 
         self.blvMain = QtWidgets.QVBoxLayout()
         self.blvMain.setSpacing(0)
@@ -296,7 +310,74 @@ class ConsoleWindow(QtWidgets.QDialog):
         self.setWindowFlag(QtCore.Qt.WindowCloseButtonHint, False)
         self.setStyleSheet(hou.ui.mainQtWindow().styleSheet())
 
+        # mouse interactions: click/double-click to execute
+        try:
+            self.lvRes.clicked.connect(self._on_list_clicked)
+            self.lvRes.doubleClicked.connect(self._on_list_double_clicked)
+        except Exception:
+            pass
+
+    # --- interactions ---
+    def _run_index(self, index):
+        try:
+            if not index or not index.isValid():
+                return
+            row = index.row()
+            if row is None:
+                return
+            self.updateContext(None)
+            # honor max history count from settings
+            try:
+                from main_menu.preferences_utils import getSetting
+                from main_menu.preference_config import Keys
+                from _utils.user_settings import settings
+                max_hist = int(getSetting(Keys.Console.MAX_HISTORY))
+                recent = settings.get_raw('console_recent', []) or []
+                if item_name in recent:
+                    recent.remove(item_name)
+                recent.append(item_name)
+                if len(recent) > max_hist:
+                    recent = recent[-max_hist:]
+                settings.set_raw('console_recent', recent)
+            except Exception:
+                pass
+            item_name = self.item_list[row]
+            item = self.console_items[item_name]
+            item.run(self.context)
+            item.updateLastUsedTime()
+            self.close_flag = True
+            self.close()
+        except Exception:
+            pass
+
+    def _on_list_clicked(self, index):
+        self._run_index(index)
+
+    def _on_list_double_clicked(self, index):
+        self._run_index(index)
+
     def closeEvent(self, event):
         # detach
         self.setParent(None)
         # self.done(0)
+
+
+def _screen_height():
+    try:
+        # Qt6: primaryScreen API
+        app = QtWidgets.QApplication.instance()
+        if app is not None:
+            scr = getattr(app, 'primaryScreen', None)
+            if callable(scr):
+                s = app.primaryScreen()
+                geo = getattr(s, 'geometry', None)
+                if callable(geo):
+                    return s.geometry().height()
+    except Exception:
+        pass
+    try:
+        # Qt5: desktop() API
+        return QtWidgets.QApplication.desktop().screenGeometry().height()
+    except Exception:
+        return 0
+

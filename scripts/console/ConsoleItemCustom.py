@@ -3,7 +3,6 @@
 """
 import hou
 import platform
-from utils.open_vex_in_vsc import openVexInVSC
 
 if platform.python_version_tuple()[0] == '2':
     from ConsoleItem import ConsoleItem
@@ -100,7 +99,7 @@ CUSTOM_ITEMS.append(tmp_console_item)
 
 
 def create_node_ref_cb(context):
-    from scripts.op_menu.node_ref import dupNodeRef
+    from op_menu.node_ref import dupNodeRef
     nodes = context["selected_nodes"]
     if nodes:
         for node in nodes:
@@ -178,21 +177,6 @@ def display_prim_normal_cb(context):
 tmp_console_item = ConsoleItem(item_name="Display Prim Normals", alias="dpn", callback=display_prim_normal_cb)
 CUSTOM_ITEMS.append(tmp_console_item)
 
-# edit wrangle or python with vsc
-def code_with_vsc_cb(context):
-    nodes = context["selected_nodes"]
-    if nodes:
-        for node in nodes:
-            if isinstance(node, hou.SopNode):
-                parms = node.parms()
-                code = [v for v in parms if v.name() == "snippet" or v.name == "python"]
-                if len(code) > 0:
-                    for v in code:
-                        openVexInVSC(v.unexpandedString())
-
-
-tmp_console_item = ConsoleItem(item_name="Edit Code in VSC", alias="vex", callback=code_with_vsc_cb)
-CUSTOM_ITEMS.append(tmp_console_item)
 
 from op_menu import set_preset_style
 
@@ -341,9 +325,9 @@ def vertical_compressing_upward_cb(context):
 tmp_console_item = ConsoleItem(item_name="Compress Node Space Downward", alias="compressd", callback=vertical_compressing_upward_cb)
 CUSTOM_ITEMS.append(tmp_console_item)
 
-from op_menu.wire_hub import wireHub, wireHubs
+from op_menu.wire_organize import wireHub, wireHubs
 
-def wire_hub_cb(context):
+def wire_organize_cb(context):
     items = context["selected_items"]
     if len(items) == 0:
         return
@@ -354,7 +338,7 @@ def wire_hub_cb(context):
     else:
         wireHubs(items)
 
-tmp_console_item = ConsoleItem(item_name="Organize Wires", alias="wire", callback=wire_hub_cb)
+tmp_console_item = ConsoleItem(item_name="Organize Wires", alias="wire", callback=wire_organize_cb)
 CUSTOM_ITEMS.append(tmp_console_item)
 
 def auto_resize_networkbox_cb(context):
@@ -370,8 +354,8 @@ CUSTOM_ITEMS.append(tmp_console_item)
 
 # chatgpt
 from main_menu import chatgpt_UI
-from utils import show_UI
-from PySide2 import QtCore
+from _utils import show_UI
+from _utils.qt_compat_layer import QtCore
 def chatgpt_cb(context):
     if "dolag::houdini_master_AI_console" in hou.pypanel.interfaces().keys():
         cursor_pos = context["screen_pos_flipY"]
@@ -390,7 +374,7 @@ CUSTOM_ITEMS.append(tmp_console_item)
 
 
 # viewer wanderer
-from utils import viewer_states
+from _utils import viewer_states
 def viewer_wanderer_cb(context):
     viewer_states.enableSOPState("dolag::viewer_wanderer")
 
